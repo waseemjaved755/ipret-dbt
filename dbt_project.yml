@@ -1,0 +1,46 @@
+name: 'ipret'
+version: '1.0.0'
+
+# Connection profile defined in ~/.dbt/profiles.yml (local) or in dbt Cloud
+profile: 'ipret'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+# ---------------------------------------------------------------------
+# Medallion layers in Snowflake database IPRET
+#   BRONZE  : raw tables loaded by Talend (declared as sources, not built here)
+#   STAGING : cleaned views + rejected rows (incremental) + seeds
+#   SILVER  : snowflake schema (sub-dimensions, SCD2 dimensions, facts, snapshots)
+#   GOLD    : star schema for reporting
+# Schema names come from macros/generate_schema_name.sql (no PUBLIC_ prefix).
+# ---------------------------------------------------------------------
+models:
+  ipret:
+    staging:
+      +materialized: view
+    silver:
+      +materialized: table
+      +schema: silver
+    gold:
+      +materialized: table
+      +schema: gold
+
+seeds:
+  ipret:
+    +schema: staging
+    ref_departement:
+      # keep leading zeros ('01') and Corsica codes ('2A')
+      +column_types:
+        code_departement: varchar(3)
+        lib_departement: varchar(100)
+        code_region: varchar(2)
+        lib_region: varchar(100)

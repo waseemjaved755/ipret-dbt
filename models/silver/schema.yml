@@ -1,0 +1,244 @@
+version: 2
+
+models:
+
+  - name: dim_type_emprunteur
+    description: Borrower types sub-dimension (snowflake schema).
+    columns:
+      - name: id_dim_type_emprunteur
+        description: Surrogate key.
+        data_tests: [unique, not_null]
+      - name: cd_type_emprunteur
+        description: Business code.
+        data_tests: [unique, not_null]
+
+  - name: dim_statut_emprunteur
+    description: Borrower statuses sub-dimension (snowflake schema).
+    columns:
+      - name: id_dim_statut_emprunteur
+        description: Surrogate key.
+        data_tests: [unique, not_null]
+      - name: cd_statut_emprunteur
+        description: Business code.
+        data_tests: [unique, not_null]
+
+  - name: dim_type_pret
+    description: Loan types sub-dimension (snowflake schema).
+    columns:
+      - name: id_dim_type_pret
+        description: Surrogate key.
+        data_tests: [unique, not_null]
+      - name: cd_type_pret
+        description: Business code.
+        data_tests: [unique, not_null]
+
+  - name: dim_statut_pret
+    description: Loan statuses sub-dimension (snowflake schema).
+    columns:
+      - name: id_dim_statut_pret
+        description: Surrogate key.
+        data_tests: [unique, not_null]
+      - name: cd_statut_pret
+        description: Business code.
+        data_tests: [unique, not_null]
+
+  - name: dim_periodicite_remboursement
+    description: Repayment frequencies sub-dimension (snowflake schema).
+    columns:
+      - name: id_dim_periodicite_remboursement
+        description: Surrogate key.
+        data_tests: [unique, not_null]
+      - name: cd_periodicite_remboursement
+        description: Business code.
+        data_tests: [unique, not_null]
+
+  - name: dim_mode_remboursement
+    description: Repayment methods sub-dimension (snowflake schema).
+    columns:
+      - name: id_dim_mode_remboursement
+        description: Surrogate key.
+        data_tests: [unique, not_null]
+      - name: cd_mode_remboursement
+        description: Business code.
+        data_tests: [unique, not_null]
+
+  - name: dim_region
+    description: Regions (from the seed ref_departement).
+    columns:
+      - name: id_dim_region
+        description: Surrogate key.
+        data_tests: [unique, not_null]
+      - name: cd_region
+        description: INSEE region code.
+        data_tests: [unique, not_null]
+
+  - name: dim_departement
+    description: Departments, each linked to its region.
+    columns:
+      - name: id_dim_departement
+        description: Surrogate key.
+        data_tests: [unique, not_null]
+      - name: cd_departement
+        description: Department code (01..95, 2A, 2B, 971..976).
+        data_tests: [unique, not_null]
+      - name: id_dim_region
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_region')
+                field: id_dim_region
+
+  - name: dim_calendar
+    description: Generated calendar 2015-2030, key YYYYMMDD.
+    columns:
+      - name: id_dim_calendar
+        description: YYYYMMDD.
+        data_tests: [unique, not_null]
+      - name: dt_calendar
+        description: Date.
+        data_tests: [unique, not_null]
+
+  - name: dim_emprunteur
+    description: >
+      Borrower dimension, SCD Type 2 (from snapshot snap_emprunteur). One row per version;
+      is_current flags the latest one. Holds foreign keys to the sub-dimensions.
+    columns:
+      - name: id_dim_emprunteur
+        description: Surrogate key.
+        data_tests: [unique, not_null]
+      - name: id_emprunteur
+        description: Business key (several rows when the borrower changed).
+        data_tests: [not_null]
+      - name: dbt_scd_id
+        data_tests: [unique, not_null]
+      - name: dt_debut_validite
+        description: Start of validity of the version.
+      - name: dt_fin_validite
+        description: End of validity (null for the current version).
+      - name: is_current
+        description: True for the current version.
+      - name: id_dim_type_emprunteur
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_type_emprunteur')
+                field: id_dim_type_emprunteur
+      - name: id_dim_statut_emprunteur
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_statut_emprunteur')
+                field: id_dim_statut_emprunteur
+      - name: id_dim_departement
+        description: Null when the postal code was missing.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_departement')
+                field: id_dim_departement
+
+  - name: dim_pret
+    description: >
+      Loan dimension, SCD Type 2 (from snapshot snap_pret): a new version when the loan
+      status or the repayment frequency changes.
+    columns:
+      - name: id_dim_pret
+        description: Surrogate key.
+        data_tests: [unique, not_null]
+      - name: id_pret
+        data_tests: [not_null]
+      - name: dbt_scd_id
+        data_tests: [unique, not_null]
+      - name: id_dim_type_pret
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_type_pret')
+                field: id_dim_type_pret
+      - name: id_dim_statut_pret
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_statut_pret')
+                field: id_dim_statut_pret
+      - name: id_dim_periodicite_remboursement
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_periodicite_remboursement')
+                field: id_dim_periodicite_remboursement
+
+  - name: fact_pret
+    description: One row per loan - keys + measures (amount, duration, rate).
+    columns:
+      - name: id_pret
+        description: Degenerate dimension (business id), grain of the fact.
+        data_tests: [unique, not_null]
+      - name: id_dim_pret
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_pret')
+                field: id_dim_pret
+      - name: id_dim_emprunteur
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_emprunteur')
+                field: id_dim_emprunteur
+      - name: id_dim_calendar_pret
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_calendar')
+                field: id_dim_calendar
+      - name: mt_pret
+        description: Loan amount (EUR).
+        data_tests: [not_null]
+
+  - name: fact_remboursement
+    description: One row per repayment - keys + measures (amount paid, capital, interest).
+    columns:
+      - name: id_remboursement
+        description: Degenerate dimension (business id), grain of the fact.
+        data_tests: [unique, not_null]
+      - name: id_dim_pret
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_pret')
+                field: id_dim_pret
+      - name: id_dim_emprunteur
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_emprunteur')
+                field: id_dim_emprunteur
+      - name: id_dim_calendar_remboursement
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_calendar')
+                field: id_dim_calendar
+      - name: id_dim_mode_remboursement
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_mode_remboursement')
+                field: id_dim_mode_remboursement
+      - name: mt_rembourse
+        description: Amount paid (EUR) = capital + interest.
+        data_tests: [not_null]

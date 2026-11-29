@@ -1,0 +1,139 @@
+version: 2
+
+# Gold = star schema for reporting (Power BI).
+# Model files are prefixed gold_ (dbt names must be unique); the alias keeps the
+# Snowflake table names DIM_* / FACT_* in schema GOLD.
+
+models:
+
+  - name: gold_dim_emprunteur
+    description: >
+      Borrower dimension (star schema, alias DIM_EMPRUNTEUR). SCD Type 2 versions with
+      every label denormalised: borrower type, status, department, region, plus age band.
+    columns:
+      - name: id_dim_emprunteur
+        description: Surrogate key (one per version).
+        data_tests: [unique, not_null]
+      - name: id_emprunteur
+        description: Business key.
+        data_tests: [not_null]
+      - name: lb_type_emprunteur
+        data_tests: [not_null]
+      - name: lb_statut_emprunteur
+        data_tests: [not_null]
+      - name: lb_region
+        description: Region from the seed ref_departement ('Inconnue' when the postal code is missing).
+        data_tests: [not_null]
+      - name: lb_tranche_age
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['18-24', '25-34', '35-49', '50-64', '65+']
+      - name: is_current
+        description: True for the current version.
+
+  - name: gold_dim_pret
+    description: >
+      Loan dimension (star schema, alias DIM_PRET). SCD Type 2 versions with loan type,
+      loan status and repayment frequency labels.
+    columns:
+      - name: id_dim_pret
+        description: Surrogate key (one per version).
+        data_tests: [unique, not_null]
+      - name: id_pret
+        data_tests: [not_null]
+      - name: lb_type_pret
+        data_tests: [not_null]
+      - name: lb_statut_pret
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['En cours', 'Soldé', 'Impayé']
+      - name: lb_periodicite_remboursement
+        data_tests: [not_null]
+
+  - name: gold_dim_calendar
+    description: Calendar dimension (alias DIM_CALENDAR), key YYYYMMDD.
+    columns:
+      - name: id_dim_calendar
+        data_tests: [unique, not_null]
+
+  - name: gold_dim_mode_remboursement
+    description: Repayment method dimension (alias DIM_MODE_REMBOURSEMENT).
+    columns:
+      - name: id_dim_mode_remboursement
+        data_tests: [unique, not_null]
+
+  - name: gold_fact_pret
+    description: Loan fact (alias FACT_PRET) - one row per loan, keys + measures.
+    columns:
+      - name: id_pret
+        data_tests: [unique, not_null]
+      - name: id_dim_pret
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('gold_dim_pret')
+                field: id_dim_pret
+      - name: id_dim_emprunteur
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('gold_dim_emprunteur')
+                field: id_dim_emprunteur
+      - name: id_dim_calendar_pret
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('gold_dim_calendar')
+                field: id_dim_calendar
+      - name: mt_pret
+        description: Loan amount (EUR).
+      - name: nb_duree_remboursement
+        description: Duration in months.
+      - name: tx_interet_pret
+        description: Interest rate (%).
+
+  - name: gold_fact_remboursement
+    description: Repayment fact (alias FACT_REMBOURSEMENT) - one row per repayment, keys + measures.
+    columns:
+      - name: id_remboursement
+        data_tests: [unique, not_null]
+      - name: id_dim_pret
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('gold_dim_pret')
+                field: id_dim_pret
+      - name: id_dim_emprunteur
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('gold_dim_emprunteur')
+                field: id_dim_emprunteur
+      - name: id_dim_calendar_remboursement
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('gold_dim_calendar')
+                field: id_dim_calendar
+      - name: id_dim_mode_remboursement
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('gold_dim_mode_remboursement')
+                field: id_dim_mode_remboursement
+      - name: mt_rembourse
+        description: Amount paid (EUR).
+      - name: mt_capital_paye
+        description: Capital part (EUR).
+      - name: mt_interet_paye
+        description: Interest part (EUR).

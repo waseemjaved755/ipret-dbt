@@ -1,0 +1,38 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: >
+      Raw loan-tracking data loaded by the Talend master job (jRunAllJobs) from
+      the Google Drive CSV files. Every column is VARCHAR and untouched:
+      cleaning, typing, deduplication and rejects happen in staging.
+    database: IPRET
+    schema: BRONZE
+    tables:
+      - name: tb_type_emprunteur
+        identifier: TB_TYPE_EMPRUNTEUR
+        description: Borrower types (reference).
+      - name: tb_statut_emprunteur
+        identifier: TB_STATUT_EMPRUNTEUR
+        description: Borrower statuses (reference).
+      - name: tb_type_pret
+        identifier: TB_TYPE_PRET
+        description: Loan types (reference).
+      - name: tb_statut_pret
+        identifier: TB_STATUT_PRET
+        description: Loan statuses (reference).
+      - name: tb_periodicite_remboursement
+        identifier: TB_PERIODICITE_REMBOURSEMENT
+        description: Repayment frequencies (reference).
+      - name: tb_mode_remboursement
+        identifier: TB_MODE_REMBOURSEMENT
+        description: Repayment methods (reference).
+      - name: tb_emprunteur
+        identifier: TB_EMPRUNTEUR
+        description: Borrowers (about 200k rows).
+      - name: tb_pret
+        identifier: TB_PRET
+        description: Loans (about 502k rows, includes exact duplicate rows).
+      - name: tb_remboursement
+        identifier: TB_REMBOURSEMENT
+        description: Repayments (about 750k rows).
