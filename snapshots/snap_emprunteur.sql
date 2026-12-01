@@ -4,8 +4,8 @@
     If one of the check_cols changed, dbt closes the old version (dbt_valid_to = now)
     and inserts a new one (dbt_valid_from = now, dbt_valid_to = null).
 
-    It reads bronze through the shared cleaning macros (macros/staging_rules.sql), so it
-    works right after the Talend load, even before `dbt run` has built the staging views.
+    It reads the cleaned staging model stg_emprunteur with ref(), so the lineage is
+    source('bronze') -> staging -> snapshot -> silver dimension -> gold dimension.
 #}
 {% snapshot snap_emprunteur %}
 
@@ -35,7 +35,6 @@ select
     cd_departement,
     cd_type_emprunteur,
     cd_statut_emprunteur
-from ( {{ emprunteur_deduplicated() }} )
-where {{ emprunteur_is_valid() }}
+from {{ ref('stg_emprunteur') }}
 
 {% endsnapshot %}
